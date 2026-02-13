@@ -2,9 +2,11 @@ package crud.util;
 
 import java.math.BigDecimal;
 import java.sql.Types;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 
 // Convierte strings del usuario a los tipos de datos correctos para JDBC
@@ -28,14 +30,47 @@ public final class ValueParser {
                 case Types.DOUBLE -> Double.valueOf(s);
                 case Types.BOOLEAN, Types.BIT -> parseBoolean(s);
                 case Types.DATE -> LocalDate.parse(s);
-                case Types.TIMESTAMP -> LocalDateTime.parse(s);
-                case Types.TIMESTAMP_WITH_TIMEZONE -> OffsetDateTime.parse(s);
+                case Types.TIMESTAMP -> parseTimestamp(s);
+                case Types.TIMESTAMP_WITH_TIMEZONE -> parseTimestampWithZone(s);
                 default -> s;  // Por defecto, devolver como string
             };
         } catch (NumberFormatException | DateTimeParseException ex) {
             // 3. Si falla el parseo, devolver string (para no bloquear al usuario)
             return s;
         }
+    }
+
+    private static Object parseTimestamp(String s) {
+        try {
+            return LocalDateTime.parse(s);
+        } catch (DateTimeParseException ignored) {}
+
+        if (s.contains(" ")) {
+            try {
+                return Timestamp.valueOf(s);
+            } catch (IllegalArgumentException ignored) {}
+        }
+
+        return s;
+    }
+
+    private static Object parseTimestampWithZone(String s) {
+        try {
+            return OffsetDateTime.parse(s);
+        } catch (DateTimeParseException ignored) {}
+
+        if (s.contains(" ")) {
+            try {
+                return OffsetDateTime.parse(s.replace(" ", "T"));
+            } catch (DateTimeParseException ignored) {}
+        }
+
+        try {
+            LocalDateTime local = LocalDateTime.parse(s.replace(" ", "T"));
+            return local.atZone(ZoneId.systemDefault()).toOffsetDateTime();
+        } catch (DateTimeParseException ignored) {}
+
+        return s;
     }
 
     // Parsea un string a boolean aceptando varios formatos (true, t, 1, yes, si, etc.)

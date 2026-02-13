@@ -7,6 +7,8 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,9 +107,16 @@ public final class RecordDialog {
                 String name = col.name();
                 if (disabledColumns.contains(name)) continue; // Saltar columnas deshabilitadas
                 
-                // 10. Parsear el texto al tipo correcto segun JDBC
                 String raw = inputs.get(name).getText();
-                Object parsed = ValueParser.parse(raw, col.jdbcType());
+                Object parsed;
+                if (isEmpty(raw) && col.jdbcType() == java.sql.Types.TIMESTAMP_WITH_TIMEZONE) {
+                    parsed = OffsetDateTime.now();
+                } else if (isEmpty(raw) && col.jdbcType() == java.sql.Types.TIMESTAMP) {
+                    parsed = LocalDateTime.now();
+                } else {
+                    // 10. Parsear el texto al tipo correcto segun JDBC
+                    parsed = ValueParser.parse(raw, col.jdbcType());
+                }
                 values.put(name, parsed);
             }
             return values;
@@ -115,6 +124,10 @@ public final class RecordDialog {
 
         // 11. Mostrar dialogo y esperar respuesta
         return dialog.showAndWait().orElse(null);
+    }
+
+    private static boolean isEmpty(String raw) {
+        return raw == null || raw.trim().isEmpty();
     }
 }
 
